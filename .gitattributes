@@ -1,0 +1,82 @@
+# Unity's recommended .gitattributes
+# Unity YAML files: force LF and use Unity's smart merge driver
+* text=auto
+
+# ========================================================
+# Unity YAML assets (mergeable with Unity Smart Merge / UnityYAMLMerge)
+# ========================================================
+*.meta -text merge=unityyamlmerge eol=lf
+*.unity -text merge=unityyamlmerge eol=lf
+*.asset -text merge=unityyamlmerge eol=lf
+*.mat -text merge=unityyamlmerge eol=lf
+*.controller -text merge=unityyamlmerge eol=lf
+*.anim -text merge=unityyamlmerge eol=lf
+*.prefab -text merge=unityyamlmerge eol=lf
+*.physicsMaterial2D -text merge=unityyamlmerge eol=lf
+*.physicMaterial -text merge=unityyamlmerge eol=lf
+*.playable -text merge=unityyamlmerge eol=lf
+*.rendertexture -text merge=unityyamlmerge eol=lf
+*.sparkfile -text merge=unityyamlmerge eol=lf
+*.mask -text merge=unityyamlmerge eol=lf
+*.overridesController -text merge=unityyamlmerge eol=lf
+*.brush -text merge=unityyamlmerge eol=lf
+*.flare -text merge=unityyamlmerge eol=lf
+*.camera -text merge=unityyamlmerge eol=lf
+*.guiskin -text merge=unityyamlmerge eol=lf
+*.particle -text merge=unityyamlmerge eol=lf
+*.cubemap -text merge=unityyamlmerge eol=lf
+*.shader -text merge=unityyamlmerge eol=lf
+
+# ========================================================
+# Binary assets (never diff or merge these)
+# ========================================================
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.psd binary
+*.tga binary
+*.bmp binary
+*.webp binary
+*.ase binary
+*.aseprite binary
+*.wav binary
+*.mp3 binary
+*.ogg binary
+*.flac binary
+*.aif binary
+*.aiff binary
+*.mod binary
+*.xm binary
+*.it binary
+*.s3m binary
+*.mp4 binary
+*.mov binary
+*.avi binary
+*.webm binary
+*.fbx binary
+*.obj binary
+*.blend binary
+*.ttf binary
+*.otf binary
+*.woff binary
+*.woff2 binary
+*.eot binary
+*.dll binary
+*.exe binary
+*.so binary
+*.a binary
+*.lib binary
+*.unitypackage binary
+*.apk binary
+*.aab binary
+*.app binary
+
+# ========================================================
+# Scripts (keep LF consistent across platforms)
+# ========================================================
+*.cs text eol=lf diff=csharp
+*.shader text eol=lf
+*.json text eol=lf
+*.md text eol=lf
+*.txt text eol=lf
