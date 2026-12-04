@@ -243,7 +243,7 @@ Camera:
   far clip plane: 1000
   field of view: 60
   orthographic: 1
-  orthographic size: 5
+  orthographic size: 6
   m_Depth: -1
   m_CullingMask:
     serializedVersion: 2
@@ -510,6 +510,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   moveSpeed: 6
   jumpVelocity: 12
+  maxJumps: 2
+  coyoteTime: 0.1
+  maxDashes: 1
+  dashSpeed: 16
+  dashDuration: 0.15
+  dashKey: 304
   groundedColor: {r: 0.4557698, g: 0.8113208, b: 0.4094874, a: 1}
   airColor: {r: 0.6981132, g: 0.08891065, b: 0.08891065, a: 1}
   respawnY: -10

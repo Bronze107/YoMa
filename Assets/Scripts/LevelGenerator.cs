@@ -7,6 +7,7 @@ public class LevelGenerator : MonoBehaviour
     // 缺口宽度硬上限。推导：滞空时间 ≈ 2×jumpVelocity/(gravityScale×9.81) = 2×12/(3×9.81) ≈ 0.82 秒，
     // 水平距离 ≈ 0.82 × moveSpeed(6) ≈ 4.9 格；缺口还要留出起跳和落脚余量，故取 3。
     // PlayerController 的 moveSpeed/jumpVelocity 或玩家刚体的 Gravity Scale 一旦改动，这里必须重算。
+    // 推导按单跳算，是最保守情况；maxJumps（段数跳）只会增强跨越能力，不需要因此重算。
     const int MaxGapWidth = 3;
 
     [Header("生成参数（seed 填 0 表示每次随机）")]
