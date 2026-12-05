@@ -286,6 +286,8 @@ GameObject:
   - component: {fileID: 936083593}
   - component: {fileID: 936083595}
   - component: {fileID: 936083594}
+  - component: {fileID: 936083598}
+  - component: {fileID: 936083597}
   m_Layer: 0
   m_Name: Tilemap
   m_TagString: Untagged
@@ -362,7 +364,7 @@ TilemapCollider2D:
     m_Bits: 4294967295
   m_IsTrigger: 0
   m_UsedByEffector: 0
-  m_UsedByComposite: 0
+  m_UsedByComposite: 1
   m_Offset: {x: 0, y: 0}
   m_MaximumTileChangeCount: 1000
   m_ExtrusionFactor: 0
@@ -431,6 +433,78 @@ Transform:
   m_Children: []
   m_Father: {fileID: 936335245}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!66 &936083597
+CompositeCollider2D:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 936083592}
+  m_Enabled: 1
+  m_Density: 1
+  m_Material: {fileID: 6200000, guid: 42856af78f374a046a50fe75affe10eb, type: 2}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_ForceSendLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ForceReceiveLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_ContactCaptureLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_CallbackLayers:
+    serializedVersion: 2
+    m_Bits: 4294967295
+  m_IsTrigger: 0
+  m_UsedByEffector: 0
+  m_UsedByComposite: 0
+  m_Offset: {x: 0, y: 0}
+  m_GeometryType: 0
+  m_GenerationType: 0
+  m_EdgeRadius: 0
+  m_ColliderPaths:
+  - m_Collider: {fileID: 936083594}
+    m_ColliderPaths: []
+  m_CompositePaths:
+    m_Paths: []
+  m_VertexDistance: 0.0005
+  m_OffsetDistance: 0.00005
+  m_UseDelaunayMesh: 0
+  m_CompositeGameObject: {fileID: 936083592}
+--- !u!50 &936083598
+Rigidbody2D:
+  serializedVersion: 4
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 936083592}
+  m_BodyType: 2
+  m_Simulated: 1
+  m_UseFullKinematicContacts: 0
+  m_UseAutoMass: 0
+  m_Mass: 1
+  m_LinearDrag: 0
+  m_AngularDrag: 0.05
+  m_GravityScale: 1
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_Interpolate: 0
+  m_SleepingMode: 1
+  m_CollisionDetection: 0
+  m_Constraints: 0
 --- !u!1 &936335244
 GameObject:
   m_ObjectHideFlags: 0
@@ -516,6 +590,11 @@ MonoBehaviour:
   dashSpeed: 16
   dashDuration: 0.15
   dashKey: 304
+  wallJumpUpVelocity: 12
+  wallJumpAwayVelocity: 8
+  wallJumpControlLockout: 0.15
+  wallSlideSpeed: 3
+  maxWallSlideTime: 2
   groundedColor: {r: 0.4557698, g: 0.8113208, b: 0.4094874, a: 1}
   airColor: {r: 0.6981132, g: 0.08891065, b: 0.08891065, a: 1}
   respawnY: -10
@@ -688,13 +767,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   seed: 2
-  levelLength: 120
+  levelLength: 360
   minPlatformWidth: 5
   maxPlatformWidth: 12
   minGapWidth: 2
   maxGapWidth: 3
   maxHeightOffset: 3
   fillDepth: 5
+  player: {fileID: 1537047056}
   tilemap: {fileID: 936083593}
   groundTile: {fileID: 11400000, guid: 48fd377c1431c6b4abcdeae9d66afa43, type: 2}
 --- !u!4 &1564990463
