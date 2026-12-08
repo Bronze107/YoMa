@@ -15,6 +15,13 @@ public class LevelGenerator : MonoBehaviour
     public int maxHeightOffset = 3;
     public int fillDepth = 5;
 
+    [Header("新元素")]
+    public MovingPlatform movingPlatformPrefab;
+    public CrumblingPlatform crumblingPlatformPrefab;
+    // 墙是障碍不是新路：高度被 maxStepUp 钳制，保证普通跳也翻得过去，蹬墙跳是更顺的翻法
+    public int minWallHeight = 2;
+    public int maxWallHeight = 3;
+
     [Header("引用")]
     public PlayerController player;
     public Tilemap tilemap;
@@ -65,6 +72,37 @@ public class LevelGenerator : MonoBehaviour
                 + "maxStepUp=" + maxStepUp + "、大缺口 " + largeGapMin + "-" + largeGapMax);
         }
 
+        if (movingPlatformPrefab == null || crumblingPlatformPrefab == null)
+        {
+            throw new InvalidOperationException(
+                "LevelGenerator: " + name + " 缺少新元素 prefab，请把移动平台和消失平台的 prefab 都拖进 Inspector");
+        }
+        if (minWallHeight < 1 || minWallHeight > maxWallHeight)
+        {
+            throw new InvalidOperationException(
+                "LevelGenerator: 需要 1 <= minWallHeight <= maxWallHeight，当前 " + minWallHeight + "-" + maxWallHeight);
+        }
+        if (maxStepUp < minWallHeight)
+        {
+            throw new InvalidOperationException(
+                "LevelGenerator: 玩家跳跃能力推导出的 maxStepUp=" + maxStepUp + " 小于 minWallHeight="
+                + minWallHeight + "，墙会生成得翻不过去，请调低 minWallHeight 或增强玩家跳跃");
+        }
+        if (tilemap.cellSize.x <= 0f || tilemap.cellSize.y <= 0f)
+        {
+            throw new InvalidOperationException("LevelGenerator: Tilemap 的 cellSize 必须为正，当前 " + tilemap.cellSize);
+        }
+
+        // prefab 没实例化时 bounds 无效，宽度从根节点 BoxCollider2D.size 乘缩放推算，再换算成格数
+        BoxCollider2D movingBox = movingPlatformPrefab.GetComponent<BoxCollider2D>();
+        if (movingBox == null)
+        {
+            throw new InvalidOperationException(
+                "LevelGenerator: 移动平台 prefab 必须在根节点挂 BoxCollider2D，行程宽度按它推算");
+        }
+        int movingPlatformWidth = Mathf.Max(1, Mathf.RoundToInt(
+            movingBox.size.x * movingBox.transform.lossyScale.x / tilemap.cellSize.x));
+
         int actualSeed = (seed == 0) ? Environment.TickCount : seed;
         // 打出种子和推导值：图好图坏都能原样重跑，调参时也看得见上限从哪来
         Debug.Log("LevelGenerator: 使用种子 " + actualSeed + "，推导 hop=" + maxHopSpan
@@ -93,6 +131,14 @@ public class LevelGenerator : MonoBehaviour
                 lastGroundY = surfaceY;
                 x += width;
 
+                // 墙壁：1 格宽的砖柱立在地表段中间，两侧各留至少 1 格立足点
+                if (x >= tutorialLength && width >= 4 && rng.NextDouble() < difficulty * 0.6)
+                {
+                    int wallHeight = rng.Next(minWallHeight, Mathf.Min(maxWallHeight, maxStepUp) + 1);
+                    int wallX = x - width + rng.Next(1, width - 1);
+                    FillGround(wallX, 1, surfaceY + wallHeight, wallHeight);
+                }
+
                 // 高度摆动：教学区 ±1，之后按概率放宽到 ±2 或立面台阶（maxStepUp）
                 int stepMax = 1;
                 if (x >= tutorialLength)
@@ -106,21 +152,54 @@ public class LevelGenerator : MonoBehaviour
             }
             else if (x >= tutorialLength && rng.NextDouble() < difficulty)
             {
-                // 大缺口：每隔 maxHopSpan 放一块踏板，把整段拆成多跳，最后一跳自动 ≤ maxHopSpan
                 int gapWidth = rng.Next(largeGapMin, largeGapMax + 1);
-                int intervals = (gapWidth + maxHopSpan) / maxHopSpan;
-                for (int k = 1; k < intervals; k++)
+                double roll = rng.NextDouble();
+
+                if (roll < difficulty * 0.4)
                 {
-                    int sx = (x - 1) + k * maxHopSpan;
-                    int stoneWidth = Math.Min(rng.Next(1, 3), x + gapWidth - sx);
-                    // 踏板与起跳侧同高；两侧落差由高度摆动规则保证不越界
-                    FillGround(sx, stoneWidth, lastGroundY, 2);
+                    // 移动平台：摆在缺口正中，行程两端正好贴住两侧崖边；缺口太窄摆不下就加宽
+                    gapWidth = Math.Max(gapWidth, movingPlatformWidth + 2);
+                    Vector3 center = tilemap.GetCellCenterWorld(new Vector3Int(x + gapWidth / 2, lastGroundY, 0));
+                    MovingPlatform platform = Instantiate(movingPlatformPrefab, center, Quaternion.identity);
+                    platform.travelDistance = (gapWidth - movingPlatformWidth) * tilemap.cellSize.x;
+                }
+                else if (roll < difficulty * 0.8)
+                {
+                    // 消失平台：踏板间隔照旧，但每块踏板换成会碎的 prefab；
+                    // 碎掉不补，掉下缺口由玩家的掉落重生兜底
+                    int intervals = (gapWidth + maxHopSpan) / maxHopSpan;
+                    for (int k = 1; k < intervals; k++)
+                    {
+                        int sx = (x - 1) + k * maxHopSpan;
+                        Vector3 center = tilemap.GetCellCenterWorld(new Vector3Int(sx, lastGroundY, 0));
+                        Instantiate(crumblingPlatformPrefab, center, Quaternion.identity);
+                    }
+                }
+                else
+                {
+                    // 砖踏板：每隔 maxHopSpan 放一块，把整段拆成多跳，最后一跳自动 ≤ maxHopSpan
+                    int intervals = (gapWidth + maxHopSpan) / maxHopSpan;
+                    for (int k = 1; k < intervals; k++)
+                    {
+                        int sx = (x - 1) + k * maxHopSpan;
+                        int stoneWidth = Math.Min(rng.Next(1, 3), x + gapWidth - sx);
+                        // 踏板与起跳侧同高；两侧落差由高度摆动规则保证不越界
+                        FillGround(sx, stoneWidth, lastGroundY, 2);
+                    }
                 }
                 x += gapWidth;
             }
             else
             {
-                x += rng.Next(minGapWidth, maxGapWidth + 1);
+                int gapWidth = rng.Next(minGapWidth, maxGapWidth + 1);
+                // 静止小平台：缺口上空悬浮 2~3 格砖，给一条从更高处跨过去的路线
+                if (x >= tutorialLength && rng.NextDouble() < difficulty * 0.5)
+                {
+                    int platWidth = Math.Min(rng.Next(2, 4), gapWidth);
+                    int platX = x + (gapWidth - platWidth) / 2;
+                    FillGround(platX, platWidth, lastGroundY + rng.Next(1, 3), 2);
+                }
+                x += gapWidth;
             }
             generatingGround = !generatingGround;
         }

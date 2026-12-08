@@ -43,6 +43,8 @@ public class PlayerController : MonoBehaviour
     Collider2D ownCollider;
     SpriteRenderer spriteRenderer;
     bool isGrounded;
+    // 本帧支撑脚下的刚体；静态地面（Tilemap）是速度为零的 Static 刚体，继承它无害
+    Rigidbody2D groundRigidbody;
 
     // 接触点缓存由本组件独占，避免每物理帧产生 GC 分配
     ContactPoint2D[] contacts = new ContactPoint2D[16];
@@ -171,7 +173,10 @@ public class PlayerController : MonoBehaviour
         else
         {
             // 只改水平速度，垂直方向完全交给重力，否则会吞掉下落速度
-            rb.velocity = new Vector2(moveInput * moveSpeed, rb.velocity.y);
+            // 踩着移动平台时要叠加平台的水平速度：摩擦带不动这类角色——水平速度每帧被
+            // 这里整体重写，摩擦冲量每步只能加 μ·g·dt 且攒不起来，人会以龟速被平台蹭走
+            float carryX = (groundRigidbody != null) ? groundRigidbody.velocity.x : 0f;
+            rb.velocity = new Vector2(moveInput * moveSpeed + carryX, rb.velocity.y);
 
             // 墙面滑落：朝墙按住、贴墙、正在下落时，把下落速度压到上限并扣预算
             bool pressingTowardWall = moveInput != 0f && Mathf.Sign(moveInput) == -wallPushDirection;
@@ -221,6 +226,7 @@ public class PlayerController : MonoBehaviour
     // 所以窄搭边除了不算支撑，还要把角色从砖角推开：判定说在空中，物理就不能说站着。
     bool UpdateGroundState()
     {
+        groundRigidbody = null;
         ContactFilter2D filter = new ContactFilter2D();
         filter.useTriggers = false;
         int count = ownCollider.GetContacts(filter, contacts);
@@ -249,6 +255,7 @@ public class PlayerController : MonoBehaviour
                 - Mathf.Max(supportMinX, bounds.min.x);
             if (supportWidth > 0.1f)
             {
+                groundRigidbody = other.attachedRigidbody;
                 return true;
             }
             if (!foundNarrowSupport)
