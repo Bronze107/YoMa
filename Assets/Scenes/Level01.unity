@@ -330,6 +330,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: CrumblingPlatform
       objectReference: {fileID: 0}
+    - target: {fileID: 1912714554138750210, guid: 5ec9d26545ff0e2469b4efe10ceb2a61, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 8705027844091877362, guid: 5ec9d26545ff0e2469b4efe10ceb2a61, type: 3}
       propertyPath: m_LocalPosition.x
       value: 7.35
@@ -659,6 +663,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 495845002753038419, guid: 01288b9294ca8fc46a8536eba75a9dcf, type: 3}
+      propertyPath: moveSpeed
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 495845002753038419, guid: 01288b9294ca8fc46a8536eba75a9dcf, type: 3}
+      propertyPath: travelDistance
+      value: 8
+      objectReference: {fileID: 0}
     - target: {fileID: 4021228528630494241, guid: 01288b9294ca8fc46a8536eba75a9dcf, type: 3}
       propertyPath: m_LocalPosition.x
       value: 4
@@ -703,6 +715,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: MovingPlatform
       objectReference: {fileID: 0}
+    - target: {fileID: 7932222342079732586, guid: 01288b9294ca8fc46a8536eba75a9dcf, type: 3}
+      propertyPath: m_IsActive
+      value: 0
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -741,9 +757,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   moveSpeed: 6
+  runAccel: 65
+  runReduce: 26
+  airMult: 0.65
   jumpVelocity: 12
   maxJumps: 2
   coyoteTime: 0.1
+  jumpBufferTime: 0.1
   maxDashes: 1
   dashSpeed: 16
   dashDuration: 0.15

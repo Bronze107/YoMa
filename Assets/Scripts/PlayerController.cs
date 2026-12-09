@@ -7,11 +7,22 @@ public class PlayerController : MonoBehaviour
 {
     [Header("手感参数")]
     public float moveSpeed = 6f;
+    // 跑动模型（Celeste 式）：低于目标速度按 runAccel 加速，高于目标且与输入同向
+    // 按 runReduce 缓慢衰减——冲刺/蹬墙跳攒下的超速不瞬间钳回，而是自然流失
+    public float runAccel = 65f;
+    public float runReduce = 26f;
+    // 空中只折加速/衰减、不折目标速度：目标打折会让空中极速低于
+    // LevelGenerator 按 moveSpeed 推导的 maxHopSpan，关卡安全余量被吃掉
+    [Range(0f, 1f)]
+    public float airMult = 0.65f;
     public float jumpVelocity = 12f;
     // 两次落地之间最多起跳次数（含地面那一下），1 = 普通单跳
     public int maxJumps = 2;
     // 离地后第一跳（地面跳）的宽限秒数，超时未跳则地面跳作废、只剩空中跳
     public float coyoteTime = 0.1f;
+    // 起跳缓冲：按下跳后 0.1 秒内只要起跳条件满足就立即起跳。
+    // 冲刺期间的按跳靠它存活——没有缓冲就会被"冲刺中不响应起跳"规则吞掉
+    public float jumpBufferTime = 0.1f;
 
     [Header("冲刺")]
     // 两次落地之间可用的冲刺次数
@@ -36,6 +47,9 @@ public class PlayerController : MonoBehaviour
     public Color groundedColor = Color.white;
     public Color airColor = Color.red;
 
+    // F10 切换；画在 FixedUpdate 里，Game 视图开 Gizmos 才可见
+    bool showMomentumDebug = true;
+
     [Header("掉落重生")]
     public float respawnY = -10f;
 
@@ -45,12 +59,19 @@ public class PlayerController : MonoBehaviour
     bool isGrounded;
     // 本帧支撑脚下的刚体；静态地面（Tilemap）是速度为零的 Static 刚体，继承它无害
     Rigidbody2D groundRigidbody;
+    // 最后踩到的平台的水平动量，着地期间持续刷新，离地后保留到落地。
+    // 水平速度每帧被整体重写，若只在着地时叠加平台速度，跳起/走出边缘的动量
+    // 会在下一个物理帧被抹掉，玩家看到的是垂直起跳，继承形同虚设
+    float platformMomentumX;
+    // 自有的水平速度分量（不含平台动量）。空中按跑动模型独立演化，落地时从
+    // 实际速度相对平台的部分重建，保证动量与自有速度的分账始终对得上
+    float runVx;
 
     // 接触点缓存由本组件独占，避免每物理帧产生 GC 分配
     ContactPoint2D[] contacts = new ContactPoint2D[16];
     Vector2 spawnPosition;
     float moveInput;
-    bool jumpRequested;
+    float jumpBufferLeft;
     bool dashRequested;
     int jumpsUsed;
     float timeSinceLeftGround;
@@ -77,21 +98,24 @@ public class PlayerController : MonoBehaviour
             throw new InvalidOperationException(
                 "PlayerController: " + name + " 缺少 SpriteRenderer，调试颜色无法显示，请先 Add Component > Sprite Renderer");
         }
-        if (maxJumps < 1 || coyoteTime < 0f
+        if (maxJumps < 1 || coyoteTime < 0f || jumpBufferTime < 0f
             || maxDashes < 1 || dashSpeed <= 0f || dashDuration <= 0f
             || wallJumpUpVelocity <= 0f || wallJumpAwayVelocity <= 0f || wallJumpControlLockout < 0f
-            || wallSlideSpeed <= 0f || maxWallSlideTime <= 0f)
+            || wallSlideSpeed <= 0f || maxWallSlideTime <= 0f
+            || runAccel <= 0f || runReduce <= 0f || airMult <= 0f || airMult > 1f)
         {
             throw new InvalidOperationException(
                 "PlayerController: " + name + " 参数非法：maxJumps 必须 >= 1（当前 " + maxJumps + "，1 = 普通单跳），"
-                + "coyoteTime 必须 >= 0（当前 " + coyoteTime + "），"
+                + "coyoteTime/jumpBufferTime 必须 >= 0（当前 " + coyoteTime + " / " + jumpBufferTime + "），"
                 + "maxDashes 必须 >= 1（当前 " + maxDashes + "），"
                 + "dashSpeed/dashDuration 必须 > 0（当前 " + dashSpeed + " / " + dashDuration + "），"
                 + "wallJumpUpVelocity/wallJumpAwayVelocity 必须 > 0（当前 "
                 + wallJumpUpVelocity + " / " + wallJumpAwayVelocity + "），"
                 + "wallJumpControlLockout 必须 >= 0（当前 " + wallJumpControlLockout + "），"
                 + "wallSlideSpeed/maxWallSlideTime 必须 > 0（当前 "
-                + wallSlideSpeed + " / " + maxWallSlideTime + "）");
+                + wallSlideSpeed + " / " + maxWallSlideTime + "），"
+                + "runAccel/runReduce 必须 > 0（当前 " + runAccel + " / " + runReduce + "），"
+                + "airMult 必须在 (0, 1] 内（当前 " + airMult + "）");
         }
         // 刚体永不休眠：站着不动 0.5 秒就会入睡，之后可能出现"速度写进去了但一动不动"的假死
         rb.sleepMode = RigidbodySleepMode2D.NeverSleep;
@@ -109,7 +133,7 @@ public class PlayerController : MonoBehaviour
         }
         if (Input.GetButtonDown("Jump"))
         {
-            jumpRequested = true;
+            jumpBufferLeft = jumpBufferTime;
         }
         if (Input.GetKeyDown(dashKey))
         {
@@ -130,6 +154,8 @@ public class PlayerController : MonoBehaviour
             dashesUsed = 0;
             timeSinceLeftGround = 0f;
             wallSlideTimeLeft = maxWallSlideTime;
+            // 落到静态地面时归零：平台上攒的动量不能带进下一跳
+            platformMomentumX = (groundRigidbody != null) ? groundRigidbody.velocity.x : 0f;
         }
         else
         {
@@ -154,6 +180,9 @@ public class PlayerController : MonoBehaviour
                     ? inputDirection.normalized
                     : new Vector2(lastMoveDirection, 0f);
                 dashTimeLeft = dashDuration;
+                // 冲刺的水平分量记为自有速度：冲刺结束还在空中时，跑动模型从它
+                // 继续按 RunReduce 衰减，而不是下一帧闪跳回跑速
+                runVx = dashDirection.x * dashSpeed;
                 // 冲刺是更新的操作意图，立刻解除蹬墙跳残留的移动锁定
                 moveLockoutTime = 0f;
             }
@@ -173,10 +202,21 @@ public class PlayerController : MonoBehaviour
         else
         {
             // 只改水平速度，垂直方向完全交给重力，否则会吞掉下落速度
-            // 踩着移动平台时要叠加平台的水平速度：摩擦带不动这类角色——水平速度每帧被
-            // 这里整体重写，摩擦冲量每步只能加 μ·g·dt 且攒不起来，人会以龟速被平台蹭走
-            float carryX = (groundRigidbody != null) ? groundRigidbody.velocity.x : 0f;
-            rb.velocity = new Vector2(moveInput * moveSpeed + carryX, rb.velocity.y);
+            if (isGrounded)
+            {
+                // 地面：跑动模型作用在相对速度上，再叠加平台速度。显式叠加是因为
+                // 摩擦带不动这类角色——速度每帧被这里重写，摩擦冲量每步只能加
+                // μ·g·dt 且攒不起来，人会以龟速被平台蹭走
+                float platformVx = (groundRigidbody != null) ? groundRigidbody.velocity.x : 0f;
+                runVx = RunApproach(rb.velocity.x - platformVx, moveInput * moveSpeed);
+                rb.velocity = new Vector2(runVx + platformVx, rb.velocity.y);
+            }
+            else
+            {
+                // 空中：自有速度走跑动模型，离地前的平台动量保留到落地
+                runVx = RunApproach(runVx, moveInput * moveSpeed);
+                rb.velocity = new Vector2(runVx + platformMomentumX, rb.velocity.y);
+            }
 
             // 墙面滑落：朝墙按住、贴墙、正在下落时，把下落速度压到上限并扣预算
             bool pressingTowardWall = moveInput != 0f && Mathf.Sign(moveInput) == -wallPushDirection;
@@ -191,23 +231,32 @@ public class PlayerController : MonoBehaviour
             }
         }
 
-        if (jumpRequested)
+        // 起跳缓冲在冲刺期间冻结：冲刺中按下的跳等冲刺一结束立即生效，
+        // 否则冲刺尾段的按键被吞掉，表现为"冲刺之后有时候无法起跳"。
+        // 缓冲只在成功起跳时清零——落地前按跳、落地即跳的经典手感由此免费获得
+        if (dashTimeLeft <= 0f)
         {
-            jumpRequested = false;
-            // 冲刺中不响应起跳，请求也不缓存到冲刺结束
-            if (dashTimeLeft <= 0f)
+            jumpBufferLeft -= Time.fixedDeltaTime;
+        }
+
+        if (jumpBufferLeft > 0f && dashTimeLeft <= 0f)
+        {
+            if (wallPushDirection != 0 && !isGrounded)
             {
-                if (wallPushDirection != 0 && !isGrounded)
-                {
-                    // 蹬墙跳是独立资源：不消耗也不重置跳跃/冲刺计数
-                    rb.velocity = new Vector2(wallPushDirection * wallJumpAwayVelocity, wallJumpUpVelocity);
-                    moveLockoutTime = wallJumpControlLockout;
-                }
-                else if (jumpsUsed < maxJumps)
-                {
-                    jumpsUsed++;
-                    rb.velocity = new Vector2(rb.velocity.x, jumpVelocity);
-                }
+                // 蹬墙跳是独立资源：不消耗也不重置跳跃/冲刺计数
+                jumpBufferLeft = 0f;
+                rb.velocity = new Vector2(wallPushDirection * wallJumpAwayVelocity, wallJumpUpVelocity);
+                // 蹬墙跳的水平速度记为自有速度起点，之后按 RunReduce 自然衰减；
+                // 之前的平台动量必须清零，否则下一帧叠加回来把人推回墙面
+                runVx = wallPushDirection * wallJumpAwayVelocity;
+                platformMomentumX = 0f;
+                moveLockoutTime = wallJumpControlLockout;
+            }
+            else if (jumpsUsed < maxJumps)
+            {
+                jumpBufferLeft = 0f;
+                jumpsUsed++;
+                rb.velocity = new Vector2(rb.velocity.x, jumpVelocity);
             }
         }
 
@@ -215,9 +264,70 @@ public class PlayerController : MonoBehaviour
         {
             transform.position = spawnPosition;
             rb.velocity = Vector2.zero;
+            // 掉落时身上可能还带着平台的动量或冲刺残速，不清零的话重生后第一段空中会朝旧方向漂
+            platformMomentumX = 0f;
+            runVx = 0f;
         }
 
         spriteRenderer.color = isGrounded ? groundedColor : airColor;
+        DrawMomentumDebug();
+    }
+
+    // Celeste 式水平速度逼近：低于目标用 runAccel 加速；高于目标且与输入同向用更慢
+    // 的 runReduce 衰减（冲刺/蹬墙跳攒的超速由此自然流失）；松开方向键（目标为零）
+    // 永远走加速分支——放手刹得比推方向时的超速衰减更快。空中加减速乘 airMult
+    float RunApproach(float current, float target)
+    {
+        bool aboveTarget = Mathf.Abs(current) > Mathf.Abs(target)
+            && Mathf.Sign(current) == Mathf.Sign(target);
+        float rate = (aboveTarget ? runReduce : runAccel) * (isGrounded ? 1f : airMult);
+        return Mathf.MoveTowards(current, target, rate * Time.fixedDeltaTime);
+    }
+
+    // 绿色箭头 = 实际水平速度，黄色箭头 = 其中来自平台动量的部分。
+    // 两条箭头同长说明动量就是全部速度（平台上没按键），黄条消失说明动量已清零
+    void DrawMomentumDebug()
+    {
+        if (Input.GetKeyDown(KeyCode.F10))
+        {
+            showMomentumDebug = !showMomentumDebug;
+        }
+        if (!showMomentumDebug)
+        {
+            return;
+        }
+        Vector3 origin = transform.position;
+        DrawVelocityArrow(origin, rb.velocity.x, Color.green);
+        DrawVelocityArrow(origin + Vector3.up * 0.2f, platformMomentumX, Color.yellow);
+    }
+
+    // 比例 1 格 = 2 u/s；速度接近零时不画，避免箭头头部除零
+    static void DrawVelocityArrow(Vector3 origin, float vx, Color color)
+    {
+        if (Mathf.Abs(vx) < 0.01f)
+        {
+            return;
+        }
+        Vector3 vector = new Vector3(vx * 0.5f, 0f, 0f);
+        Vector3 end = origin + vector;
+        Debug.DrawLine(origin, end, color);
+        Vector3 headBase = end - vector.normalized * 0.15f;
+        Vector3 spread = new Vector3(0f, 0.07f, 0f);
+        Debug.DrawLine(end, headBase + spread, color);
+        Debug.DrawLine(end, headBase - spread, color);
+    }
+
+    // 数值标签跟随角色头顶，和箭头同开同关（F10）；OnGUI 的 y 轴从顶部起算，要翻转
+    void OnGUI()
+    {
+        if (!showMomentumDebug)
+        {
+            return;
+        }
+        Vector3 screenPos = Camera.main.WorldToScreenPoint(transform.position + Vector3.up * 0.6f);
+        string text = "vx " + rb.velocity.x.ToString("F2")
+            + "  momentum " + platformMomentumX.ToString("F2");
+        GUI.Label(new Rect(screenPos.x + 10f, Screen.height - screenPos.y, 220f, 24f), text);
     }
 
     // 判定是否站在地面上，同时让物理服从同一条规则。
@@ -234,6 +344,7 @@ public class PlayerController : MonoBehaviour
 
         bool foundNarrowSupport = false;
         float narrowSupportCenterX = 0f;
+        float narrowSupportVx = 0f;
 
         for (int i = 0; i < count; i++)
         {
@@ -262,14 +373,23 @@ public class PlayerController : MonoBehaviour
             {
                 foundNarrowSupport = true;
                 narrowSupportCenterX = (supportMinX + supportMaxX) * 0.5f;
+                Rigidbody2D supportRb = other.attachedRigidbody;
+                narrowSupportVx = (supportRb != null) ? supportRb.velocity.x : 0f;
             }
         }
 
         if (foundNarrowSupport)
         {
-            // 推开距离必须超过一帧朝墙压的位移，否则下一步又被压回砖角、继续悬停
             float away = (narrowSupportCenterX < bounds.center.x) ? 1f : -1f;
-            transform.position += new Vector3(away * (moveSpeed * Time.fixedDeltaTime + 0.05f), 0f, 0f);
+            // 跑动跨出边缘时也会短暂处于窄搭边状态，此时相对支撑物已在自行离开，
+            // 再瞬移一步就是肉眼可见的闪现；只有悬停风险（相对速度为零或朝向
+            // 支撑物，即站定或朝墙压）才需要推开
+            float relativeVx = rb.velocity.x - narrowSupportVx;
+            if (relativeVx * away < 0.05f)
+            {
+                // 推开距离必须超过一帧朝墙压的位移，否则下一步又被压回砖角、继续悬停
+                transform.position += new Vector3(away * (moveSpeed * Time.fixedDeltaTime + 0.05f), 0f, 0f);
+            }
         }
         return false;
     }
