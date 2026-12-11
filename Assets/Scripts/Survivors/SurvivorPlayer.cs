@@ -197,7 +197,7 @@ public class SurvivorPlayer : MonoBehaviour
                 apply = () => pickupRadius *= 1.35f },
             new UpgradeOption { title = "磨刀石", description = "全部武器伤害 +25%",
                 apply = () => { for (int i = 0; i < weapons.Length; i++) weapons[i].MultiplyDamage(1.25f); } },
-            new UpgradeOption { title = "急速", description = "射击间隔 -13%（环绕武器为转速 +15%）",
+            new UpgradeOption { title = "急速", description = "出手间隔 -13%（环绕武器为转速 +15%）",
                 apply = () => { for (int i = 0; i < weapons.Length; i++) weapons[i].MultiplyRate(1.15f); } },
             new UpgradeOption { title = "多重弹", description = "每把武器 +1 发弹（扇形展开 / 环绕多一颗）",
                 apply = () => { for (int i = 0; i < weapons.Length; i++) weapons[i].AddProjectile(); } }

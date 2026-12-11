@@ -133,7 +133,7 @@ GameObject:
   - component: {fileID: 684360107}
   - component: {fileID: 684360106}
   m_Layer: 0
-  m_Name: GameObject
+  m_Name: Hud
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -180,8 +180,7 @@ GameObject:
   - component: {fileID: 729980657}
   - component: {fileID: 729980662}
   - component: {fileID: 729980661}
-  - component: {fileID: 729980659}
-  - component: {fileID: 729980658}
+  - component: {fileID: 729980665}
   m_Layer: 0
   m_Name: Player
   m_TagString: Untagged
@@ -206,64 +205,13 @@ MonoBehaviour:
   invulnerableTime: 0.5
   pickupRadius: 2
   weapons:
-  - {fileID: 729980659}
-  - {fileID: 729980658}
+  - {fileID: 729980665}
   health: 0
   level: 1
   xp: 0
   xpToNext: 0
   killCount: 0
   dead: 0
---- !u!114 &729980658
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 729980656}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 00612587d64b7984d9c0043151fcb06d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  kind: 1
-  projectilePrefab: {fileID: 7058016614316020854, guid: 205884812840b3c499dff8dacc3bf68e, type: 3}
-  damage: 10
-  spawner: {fileID: 810471684}
-  fireInterval: 1.2
-  projectileSpeed: 8
-  projectileLifeTime: 2.5
-  shotCount: 1
-  spreadAngle: 10
-  player: {fileID: 729980657}
-  orbCount: 3
-  orbitRadius: 1.5
-  orbitAngularSpeed: 2
---- !u!114 &729980659
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 729980656}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 00612587d64b7984d9c0043151fcb06d, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: 
-  kind: 0
-  projectilePrefab: {fileID: 7058016614316020854, guid: 205884812840b3c499dff8dacc3bf68e, type: 3}
-  damage: 10
-  spawner: {fileID: 810471684}
-  fireInterval: 1.2
-  projectileSpeed: 8
-  projectileLifeTime: 2.5
-  shotCount: 1
-  spreadAngle: 10
-  player: {fileID: 729980657}
-  orbCount: 3
-  orbitRadius: 1.5
-  orbitAngularSpeed: 2
 --- !u!4 &729980660
 Transform:
   m_ObjectHideFlags: 0
@@ -393,6 +341,41 @@ Rigidbody2D:
   m_SleepingMode: 1
   m_CollisionDetection: 0
   m_Constraints: 0
+--- !u!114 &729980665
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 729980656}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00612587d64b7984d9c0043151fcb06d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  kind: 2
+  projectilePrefab: {fileID: 7058016614316020854, guid: 205884812840b3c499dff8dacc3bf68e, type: 3}
+  damage: 10
+  spawner: {fileID: 810471684}
+  shotCount: 1
+  spreadAngle: 10
+  fireInterval: 1.2
+  projectileSpeed: 8
+  projectileLifeTime: 2.5
+  swingInterval: 1
+  swingRange: 1
+  swingWidth: 1.6
+  swingHeight: 1
+  swingDuration: 0.2
+  thrustInterval: 1.4
+  thrustSpeed: 10
+  thrustLength: 2.5
+  thrustWidth: 0.6
+  thrustDuration: 0.3
+  player: {fileID: 0}
+  orbCount: 3
+  orbitRadius: 1.5
+  orbitAngularSpeed: 2
 --- !u!1 &810471683
 GameObject:
   m_ObjectHideFlags: 0
