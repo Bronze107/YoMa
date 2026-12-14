@@ -33,13 +33,74 @@ public class SurvivorHud : MonoBehaviour
         }
 
         DrawStatus();
-        if (player.pendingUpgrades != null)
+        if (player.activeWeapons.Count < SurvivorPlayer.WeaponPickCount)
+        {
+            DrawWeaponSelection();
+        }
+        else if (player.pendingUpgrades != null)
         {
             DrawUpgradeChoices();
         }
         else if (player.dead)
         {
             DrawGameOver();
+        }
+    }
+
+    void DrawWeaponSelection()
+    {
+        GUI.color = new Color(0f, 0f, 0f, 0.65f);
+        GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+        GUI.color = Color.white;
+
+        float panelWidth = 640f;
+        float left = (Screen.width - panelWidth) * 0.5f;
+        GUI.Label(new Rect(left, Screen.height * 0.25f, panelWidth, 30f),
+            "选择 " + SurvivorPlayer.WeaponPickCount + " 把武器开始（已选 "
+            + player.activeWeapons.Count + "/" + SurvivorPlayer.WeaponPickCount + "）",
+            textStyle);
+
+        for (int i = 0; i < player.weaponKinds.Length; i++)
+        {
+            AutoWeapon.WeaponKind kind = player.weaponKinds[i];
+            // 选中的置灰，点不动
+            GUI.enabled = !IsPicked(kind);
+            Rect buttonRect = new Rect(left, Screen.height * 0.25f + 40f + i * 70f, panelWidth, 60f);
+            if (GUI.Button(buttonRect, WeaponLabel(kind), buttonStyle))
+            {
+                player.SelectWeapon(i);
+            }
+            GUI.enabled = true;
+        }
+    }
+
+    bool IsPicked(AutoWeapon.WeaponKind kind)
+    {
+        for (int i = 0; i < player.activeWeapons.Count; i++)
+        {
+            if (player.activeWeapons[i].kind == kind)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // 武器名和一句话说明
+    static string WeaponLabel(AutoWeapon.WeaponKind kind)
+    {
+        switch (kind)
+        {
+            case AutoWeapon.WeaponKind.AimedShot:
+                return "射击\n自动瞄准最近敌人";
+            case AutoWeapon.WeaponKind.Orbit:
+                return "环绕弹\n绕着自己旋转蹭敌";
+            case AutoWeapon.WeaponKind.Sword:
+                return "剑\n身前挥砍一片";
+            case AutoWeapon.WeaponKind.Spear:
+                return "长矛\n穿透突刺";
+            default:
+                throw new InvalidOperationException("WeaponLabel: 未知武器类型 " + kind);
         }
     }
 

@@ -65,6 +65,12 @@ public class EnemySpawner : MonoBehaviour
 
     void Update()
     {
+        // 全局时钟停着（开局选武器、升级三选一、死亡）就不出怪：
+        // 开局暂停正好卡在第 0 秒、第一波 startTime 也是 0，不拦会当场刷出第一波冻在场上
+        if (Time.timeScale == 0f)
+        {
+            return;
+        }
         float elapsed = Time.timeSinceLevelLoad;
         int waveIndex = FindActiveWaveIndex(elapsed);
         if (waveIndex < 0)

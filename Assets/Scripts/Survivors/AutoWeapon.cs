@@ -6,7 +6,8 @@ using UnityEngine;
 // AimedShot 定时向最近敌人齐射子弹，Sword 在身前挥出一片短命命中体（一次打一片），
 // Spear 向目标方向刺出穿透的长命中体，Orbit 让一圈弹绕着玩家转、蹭到就掉血。
 // 前三种方向性武器都自动索敌最近敌人，扇形参数 shotCount/spreadAngle 共用；
-// 每种模式只用自己那组参数，Inspector 上没标当前模式的参数留空即可
+// 每种模式只用自己那组参数。武器不手动挂到玩家上：由 SurvivorPlayer 的武器池
+// 代码生成（CreateWeapon），spawner/player 引用在 Awake 里自动查找
 public class AutoWeapon : MonoBehaviour
 {
     public enum WeaponKind
@@ -24,8 +25,6 @@ public class AutoWeapon : MonoBehaviour
     public float damage = 10f;
 
     [Header("方向性武器共用（AimedShot/Sword/Spear）")]
-    // 找目标用；Orbit 不需要
-    public EnemySpawner spawner;
     public int shotCount = 1;
     // 相邻两发的夹角；shotCount = 1 时不起作用
     public float spreadAngle = 10f;
@@ -55,12 +54,14 @@ public class AutoWeapon : MonoBehaviour
     public float thrustDuration = 0.3f;
 
     [Header("Orbit 专用")]
-    public SurvivorPlayer player;
     public int orbCount = 3;
     public float orbitRadius = 1.5f;
     // 弧度/秒
     public float orbitAngularSpeed = 2f;
 
+    // 引用自动查找：场景里刷怪器和玩家各只有一个，省去逐个武器拖引用
+    EnemySpawner spawner;
+    SurvivorPlayer player;
     // 出手冷却，非 Orbit 模式共用（一把武器只有一种模式，不冲突）
     float cooldownLeft;
     float orbitAngle;
@@ -69,6 +70,9 @@ public class AutoWeapon : MonoBehaviour
 
     void Awake()
     {
+        spawner = FindObjectOfType<EnemySpawner>();
+        player = FindObjectOfType<SurvivorPlayer>();
+
         // 校验分"共用 + 按模式"两段：合成一段会强迫 Sword 去填弹速、
         // 强迫 Orbit 去填 spawner，全是用不上的字段
         if (projectilePrefab == null || damage <= 0f)
@@ -78,20 +82,30 @@ public class AutoWeapon : MonoBehaviour
         }
         if (kind == WeaponKind.Orbit)
         {
-            if (player == null || orbCount < 1 || orbitRadius <= 0f || orbitAngularSpeed <= 0f)
+            if (player == null)
             {
                 throw new InvalidOperationException(
-                    "AutoWeapon: " + name + " (Orbit) 需要 player 引用，"
-                    + "orbCount >= 1、orbitRadius/orbitAngularSpeed 必须 > 0");
+                    "AutoWeapon: " + name + " (Orbit) 自动查找 SurvivorPlayer 失败，场景里必须有一个（环绕中心）");
+            }
+            if (orbCount < 1 || orbitRadius <= 0f || orbitAngularSpeed <= 0f)
+            {
+                throw new InvalidOperationException(
+                    "AutoWeapon: " + name + " (Orbit) 的 orbCount >= 1、orbitRadius/orbitAngularSpeed 必须 > 0");
             }
             return;
         }
 
         // 三种方向性武器共用索敌和扇形参数
-        if (spawner == null || shotCount < 1)
+        if (spawner == null)
         {
             throw new InvalidOperationException(
-                "AutoWeapon: " + name + " (" + kind + ") 需要 spawner 引用（找最近敌人），且 shotCount >= 1");
+                "AutoWeapon: " + name + " (" + kind + ") 自动查找 EnemySpawner 失败，"
+                + "场景里必须有一个（找最近敌人用）");
+        }
+        if (shotCount < 1)
+        {
+            throw new InvalidOperationException(
+                "AutoWeapon: " + name + " (" + kind + ") 的 shotCount 必须 >= 1（当前 " + shotCount + "）");
         }
         if (kind == WeaponKind.AimedShot)
         {

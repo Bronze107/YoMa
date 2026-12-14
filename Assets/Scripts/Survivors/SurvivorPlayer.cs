@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
-// 幸存者玩法的玩家：八向移动、经验升级、受击无敌帧、死亡结算。
+// 幸存者玩法的玩家：开局从武器池选武器、八向移动、经验升级、受击无敌帧、死亡结算。
 // 重力和旋转在 Awake 里直接锁掉，Inspector 不用再手动配刚体这两项
 [RequireComponent(typeof(Rigidbody2D))]
 public class SurvivorPlayer : MonoBehaviour
@@ -20,8 +20,20 @@ public class SurvivorPlayer : MonoBehaviour
     [Header("拾取")]
     public float pickupRadius = 2f;
 
-    [Header("武器（升级对这里的每一把生效）")]
-    public AutoWeapon[] weapons;
+    // 开局从武器池里选几把
+    public const int WeaponPickCount = 2;
+
+    [Header("武器池（代码配置）")]
+    // 弹体是资产、代码拿不到，全池共用这一个拖拽
+    public Projectile projectilePrefab;
+    // 加新武器：这里加一项，另外补 AutoWeapon 的枚举/默认参数和 SurvivorHud 的 WeaponLabel
+    public AutoWeapon.WeaponKind[] weaponKinds =
+    {
+        AutoWeapon.WeaponKind.AimedShot,
+        AutoWeapon.WeaponKind.Orbit,
+        AutoWeapon.WeaponKind.Sword,
+        AutoWeapon.WeaponKind.Spear
+    };
 
     [Header("运行时状态（只读，方便调试看数）")]
     public float health;
@@ -32,6 +44,8 @@ public class SurvivorPlayer : MonoBehaviour
     public bool dead;
     // 非 null 表示正在等三选一，界面由 SurvivorHud 读它绘制
     public UpgradeOption[] pendingUpgrades;
+    // 已选武器；选满 WeaponPickCount 把前游戏冻在开局选武器界面
+    public List<AutoWeapon> activeWeapons = new List<AutoWeapon>();
 
     Rigidbody2D rb;
     Vector2 moveInput;
@@ -54,22 +68,34 @@ public class SurvivorPlayer : MonoBehaviour
                 + moveSpeed + " / " + maxHealth + " / " + pickupRadius + "），invulnerableTime 必须 >= 0（当前 "
                 + invulnerableTime + "）");
         }
-        if (weapons == null || weapons.Length == 0)
+        if (projectilePrefab == null)
         {
             throw new InvalidOperationException(
-                "SurvivorPlayer: " + name + " 的 weapons 至少要拖一把 AutoWeapon 进来，升级选项要按这里的武器生效");
+                "SurvivorPlayer: " + name + " 缺少 projectilePrefab，请把弹体 prefab 拖进 Inspector（全池共用这一个）");
         }
-        for (int i = 0; i < weapons.Length; i++)
+        if (weaponKinds == null || weaponKinds.Length < WeaponPickCount)
         {
-            if (weapons[i] == null)
+            throw new InvalidOperationException(
+                "SurvivorPlayer: weaponKinds 至少要有 " + WeaponPickCount + " 种可选（当前 "
+                + ((weaponKinds == null) ? 0 : weaponKinds.Length) + "），开局要从中选 " + WeaponPickCount + " 把");
+        }
+        for (int i = 0; i < weaponKinds.Length; i++)
+        {
+            for (int j = i + 1; j < weaponKinds.Length; j++)
             {
-                throw new InvalidOperationException(
-                    "SurvivorPlayer: weapons[" + i + "] 是空的，请补齐或缩短数组");
+                if (weaponKinds[i] == weaponKinds[j])
+                {
+                    throw new InvalidOperationException(
+                        "SurvivorPlayer: weaponKinds[" + i + "] 与 [" + j + "] 重复（" + weaponKinds[i]
+                        + "），池子里每种武器只能出现一次");
+                }
             }
         }
 
         health = maxHealth;
         xpToNext = XpForLevel(level);
+        // 开局先选武器：冻住全局时钟，选满 WeaponPickCount 把才开打
+        Time.timeScale = 0f;
     }
 
     void Update()
@@ -145,6 +171,50 @@ public class SurvivorPlayer : MonoBehaviour
         killCount++;
     }
 
+    // 开局武器二选：HUD 按下标调用，生成对应武器组件；选满自动开打
+    public void SelectWeapon(int index)
+    {
+        if (index < 0 || index >= weaponKinds.Length)
+        {
+            throw new InvalidOperationException(
+                "SurvivorPlayer: SelectWeapon 下标 " + index + " 非法，weaponKinds 共 " + weaponKinds.Length + " 种");
+        }
+        if (activeWeapons.Count >= WeaponPickCount)
+        {
+            throw new InvalidOperationException(
+                "SurvivorPlayer: 武器已选满 " + WeaponPickCount + " 把，不能再选");
+        }
+        AutoWeapon.WeaponKind kind = weaponKinds[index];
+        for (int i = 0; i < activeWeapons.Count; i++)
+        {
+            if (activeWeapons[i].kind == kind)
+            {
+                throw new InvalidOperationException(
+                    "SurvivorPlayer: 武器 " + kind + " 已经选过了");
+            }
+        }
+        activeWeapons.Add(CreateWeapon(kind));
+        if (activeWeapons.Count >= WeaponPickCount)
+        {
+            Time.timeScale = 1f;
+        }
+    }
+
+    // 代码武器池：武器组件现场生成。先挂在未激活的子物体上再激活——
+    // AddComponent 会立刻跑 Awake，那时 kind/projectilePrefab 还没赋值，
+    // 校验会按错误的模式分支跑；未激活物体的 Awake 推迟到激活，届时字段已摆齐
+    AutoWeapon CreateWeapon(AutoWeapon.WeaponKind kind)
+    {
+        GameObject holder = new GameObject("Weapon_" + kind);
+        holder.transform.SetParent(transform, false);
+        holder.SetActive(false);
+        AutoWeapon weapon = holder.AddComponent<AutoWeapon>();
+        weapon.kind = kind;
+        weapon.projectilePrefab = projectilePrefab;
+        holder.SetActive(true);
+        return weapon;
+    }
+
     public void ChooseUpgrade(int index)
     {
         if (pendingUpgrades == null || index < 0 || index >= pendingUpgrades.Length)
@@ -196,11 +266,11 @@ public class SurvivorPlayer : MonoBehaviour
             new UpgradeOption { title = "磁石", description = "拾取半径 +35%",
                 apply = () => pickupRadius *= 1.35f },
             new UpgradeOption { title = "磨刀石", description = "全部武器伤害 +25%",
-                apply = () => { for (int i = 0; i < weapons.Length; i++) weapons[i].MultiplyDamage(1.25f); } },
+                apply = () => { for (int i = 0; i < activeWeapons.Count; i++) activeWeapons[i].MultiplyDamage(1.25f); } },
             new UpgradeOption { title = "急速", description = "出手间隔 -13%（环绕武器为转速 +15%）",
-                apply = () => { for (int i = 0; i < weapons.Length; i++) weapons[i].MultiplyRate(1.15f); } },
+                apply = () => { for (int i = 0; i < activeWeapons.Count; i++) activeWeapons[i].MultiplyRate(1.15f); } },
             new UpgradeOption { title = "多重弹", description = "每把武器 +1 发弹（扇形展开 / 环绕多一颗）",
-                apply = () => { for (int i = 0; i < weapons.Length; i++) weapons[i].AddProjectile(); } }
+                apply = () => { for (int i = 0; i < activeWeapons.Count; i++) activeWeapons[i].AddProjectile(); } }
         };
         return pool;
     }
