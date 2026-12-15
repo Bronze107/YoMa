@@ -2,8 +2,9 @@ using System;
 using UnityEngine;
 
 // 深度坐标（z）的持有者：X/Y 归 Rigidbody2D 物理管，z 不进物理——深度轴上没有
-// 碰撞体，卷轴的"前后"只影响遮挡顺序和命中判定。z 的改动只走 MoveDepth，
-// 谁推动深度谁调用；读方走 Depth 只读属性
+// 碰撞体，卷轴的"前后"只影响遮挡顺序和命中判定。z 的改动只走 SetDepth/MoveDepth，
+// 谁推动深度谁调用；读方走 Depth 只读属性。深度到屏幕的视觉映射（抬高+排序）
+// 也只在本组件里算，别处不要复刻这条公式，否则两处斜率悄悄走样没人发现
 public class DepthActor : MonoBehaviour
 {
     [Header("视觉")]
@@ -46,6 +47,13 @@ public class DepthActor : MonoBehaviour
             return;
         }
         Depth += delta;
+        ApplyVisual();
+    }
+
+    // 深度一次性定死：弹丸这种出生即定深度、之后不再动的实体用它；走深度的用 MoveDepth
+    public void SetDepth(float depth)
+    {
+        Depth = depth;
         ApplyVisual();
     }
 

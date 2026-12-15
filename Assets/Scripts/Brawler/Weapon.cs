@@ -117,8 +117,9 @@ public class Weapon : MonoBehaviour
         projectile.speed = projectileSpeed;
         projectile.damage = damage;
         projectile.lifeTime = projectileLifeTime;
-        projectile.depth = attackerDepth;
         projectile.zReach = zReach;
         projectile.hitMask = hitMask;
+        // 深度进 DepthActor：视觉抬高、排序、命中判定都从它读，弹丸自己不留第二份
+        projectile.GetComponent<DepthActor>().SetDepth(attackerDepth);
     }
 }

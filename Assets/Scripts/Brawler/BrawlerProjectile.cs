@@ -4,7 +4,10 @@ using UnityEngine;
 // 弹丸：沿水平方向匀速直飞、深度固定不变，撞到深度差在 zReach 内的木桩就掉血、
 // 随即自毁。命中走手动重叠检测而不是触发器回调：深度过滤是命中判定的一部分，
 // 自己做一眼能看完。代价是预制体的碰撞体只当命中框的尺寸探针，必须勾 Is Trigger，
-// 否则它会被玩家刚体当成墙撞上
+// 否则它会被玩家刚体当成墙撞上。
+// 深度视觉（抬高/排序）由 DepthActor 统一负责：碰撞体留在根节点的物理高度，
+// 只有 Visual 子节点按深度抬高——命中框要是跟着视觉抬走，就和木桩的碰撞体对不齐了
+[RequireComponent(typeof(DepthActor))]
 public class BrawlerProjectile : MonoBehaviour
 {
     [Header("运行时由 Weapon 赋值")]
@@ -12,26 +15,21 @@ public class BrawlerProjectile : MonoBehaviour
     public float speed;
     public float damage;
     public float lifeTime;
-    public float depth;
     public float zReach;
     public LayerMask hitMask = ~0;
 
     Collider2D ownCollider;
+    DepthActor depthActor;
 
     void Start()
     {
+        depthActor = GetComponent<DepthActor>();
         ownCollider = GetComponent<Collider2D>();
         if (ownCollider == null || !ownCollider.isTrigger)
         {
             throw new InvalidOperationException(
                 "BrawlerProjectile: " + name + " 需要触发器碰撞体（Collider2D 的 Is Trigger 勾上），"
                 + "它只当命中框的尺寸探针；不勾会被玩家刚体当成墙撞上");
-        }
-        SpriteRenderer spriteRenderer = GetComponent<SpriteRenderer>();
-        if (spriteRenderer == null)
-        {
-            throw new InvalidOperationException(
-                "BrawlerProjectile: " + name + " 缺少 SpriteRenderer，弹体不可见，请先 Add Component -> Sprite Renderer");
         }
         if (direction == 0 || speed <= 0f || damage <= 0f || lifeTime <= 0f || zReach < 0f)
         {
@@ -40,8 +38,6 @@ public class BrawlerProjectile : MonoBehaviour
                 + "speed/damage/lifeTime 必须 > 0，zReach 必须 >= 0（当前 " + direction + " / " + speed
                 + " / " + damage + " / " + lifeTime + " / " + zReach + "）");
         }
-        // 出生按自己的深度定一次遮挡顺序，之后不再动（深度固定）
-        spriteRenderer.sortingOrder = -Mathf.RoundToInt(depth * 100f);
     }
 
     void Update()
@@ -68,7 +64,7 @@ public class BrawlerProjectile : MonoBehaviour
                 // 自己、地面等都不管
                 continue;
             }
-            if (Mathf.Abs(dummy.Depth - depth) > zReach)
+            if (Mathf.Abs(dummy.Depth - depthActor.Depth) > zReach)
             {
                 // 深度差太远，从前后排之间飞过去
                 continue;

@@ -290,7 +290,8 @@ public class BrawlerPlayer : MonoBehaviour
         return false;
     }
 
-    // 状态/深度标签跟随头顶，方便在 Game 视图直接验证状态机。OnGUI 的 y 轴从顶部起算，要翻转
+    // 状态/深度标签跟随头顶，方便在 Game 视图直接验证状态机。OnGUI 的 y 轴从顶部起算，要翻转。
+    // 锚点取视觉节点：根节点是物理位置、不随深度抬高，锚它标签会留在原地不跟人走
     void OnGUI()
     {
         // 调试标签画不出来不该抛异常：场景没配 Tag 为 MainCamera 的相机、或停止播放时
@@ -300,7 +301,7 @@ public class BrawlerPlayer : MonoBehaviour
         {
             return;
         }
-        Vector3 screenPos = mainCamera.WorldToScreenPoint(transform.position + Vector3.up * 1.2f);
+        Vector3 screenPos = mainCamera.WorldToScreenPoint(depthActor.visual.position + Vector3.up * 1.2f);
         string text = state + "  z " + depthActor.Depth.ToString("F2");
         GUI.Label(new Rect(screenPos.x + 10f, Screen.height - screenPos.y, 220f, 24f), text);
     }

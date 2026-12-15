@@ -67,16 +67,17 @@ public class BrawlerDummy : MonoBehaviour
         Debug.Log("BrawlerDummy: " + name + " 受到 " + amount + " 伤害，剩余 " + health);
     }
 
-    // 血量数字跟随头顶。OnGUI 的 y 轴从顶部起算，要翻转
+    // 血量数字跟随头顶。OnGUI 的 y 轴从顶部起算，要翻转。
+    // 同 BrawlerPlayer.OnGUI：锚视觉节点才跟得住深度偏移
     void OnGUI()
     {
-        // 同 BrawlerPlayer.OnGUI：标签画不出来不该抛异常
+        // 标签画不出来不该抛异常：没配 MainCamera 或相机已销毁都直接跳过
         Camera mainCamera = Camera.main;
         if (mainCamera == null)
         {
             return;
         }
-        Vector3 screenPos = mainCamera.WorldToScreenPoint(transform.position + Vector3.up * 1.2f);
+        Vector3 screenPos = mainCamera.WorldToScreenPoint(depthActor.visual.position + Vector3.up * 1.2f);
         GUI.Label(new Rect(screenPos.x + 10f, Screen.height - screenPos.y, 120f, 24f),
             "HP " + health.ToString("F0") + "  z " + Depth.ToString("F2"));
     }
